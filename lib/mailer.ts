@@ -180,12 +180,12 @@ export async function sendVoteReceiptEmail({
   electionTitle,
   serialNumber,
   selections,
-  accentColor = "#0B4F6C",
+  accentColor = "#1E40AF",
   bannerTitle,
   logoUrl,
   senderName,
   teamSignature,
-  poweredByText,
+  poweredByText = "Powered by SEMS",
 }: {
   to: string;
   electionTitle: string;
@@ -200,12 +200,12 @@ export async function sendVoteReceiptEmail({
 }) {
   const displaySender = (senderName || "SPE-UI").replace(/["\r\n<>]/g, "").trim() || "SPE-UI";
   const fromAddress = formatFromAddress(displaySender);
-  const safeAccent = sanitizeHexColor(accentColor, "#0B4F6C");
+  const safeAccent = sanitizeHexColor(accentColor, "#1E40AF");
   const safeTitle = escapeHtml(electionTitle || "Election");
   const safeSerial = escapeHtml(serialNumber);
-  const safeBannerTitle = escapeHtml(bannerTitle?.trim() || `${displaySender} E-Voting`);
-  const safeTeamSignature = escapeHtml(teamSignature?.trim() || `${displaySender} E-voting team.`);
-  const safePoweredBy = escapeHtml(poweredByText?.trim() || `Powered by ${displaySender} E-voting team`);
+  const safeBannerTitle = escapeHtml(bannerTitle?.trim() || displaySender);
+  const safeTeamSignature = escapeHtml(teamSignature?.trim() || displaySender);
+  const safePoweredBy = escapeHtml(poweredByText?.trim() || "Powered by SEMS");
 
   const cleanLogo =
     logoUrl &&
@@ -216,8 +216,13 @@ export async function sendVoteReceiptEmail({
 
   const selectionsHtml = selections
     .map(
-      (item) =>
-        `<p style="margin:0 0 14px; font-size:14px; line-height:1.55; color:#111827;"><strong style="color:#0F172A;">${escapeHtml(item.positionTitle)}:</strong> ${escapeHtml(item.selectionsText)}</p>`
+      (item, index) => `
+      <tr>
+        <td style="padding:12px 16px; background:#FFFFFF; ${index > 0 ? "border-top:1px solid #E2E8F0;" : ""}">
+          <p style="margin:0; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:#64748B;">${escapeHtml(item.positionTitle)}</p>
+          <p style="margin:4px 0 0; font-size:14px; font-weight:700; color:#0F172A; line-height:1.45;">${escapeHtml(item.selectionsText)}</p>
+        </td>
+      </tr>`
     )
     .join("");
 
@@ -227,58 +232,80 @@ export async function sendVoteReceiptEmail({
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vote Submission Confirmation</title>
+  <title>Ballot Receipt: ${safeTitle}</title>
 </head>
-<body style="margin:0; padding:0; background:#F3F4F6; font-family:Arial,Helvetica,sans-serif; color:#111827;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F4F6; padding:24px 12px;">
+<body style="margin:0; padding:0; background:#F1F5F9; font-family:Arial,Helvetica,sans-serif; color:#0F172A;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F5F9; padding:28px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px; background:#FFFFFF; border-radius:12px; overflow:hidden; border:1px solid #E5E7EB;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px; background:#FFFFFF; border-radius:14px; overflow:hidden; border:1px solid #E2E8F0; border-top:4px solid ${safeAccent};">
           <tr>
-            <td style="background:${safeAccent}; padding:22px 24px; color:#FFFFFF;">
+            <td style="padding:22px 24px 18px; background:#FFFFFF; border-bottom:1px solid #E2E8F0;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   ${
                     cleanLogo
-                      ? `<td width="48" style="vertical-align:middle; padding-right:14px;">
-                          <img src="${escapeHtml(cleanLogo)}" alt="${safeBannerTitle}" width="40" height="40" style="display:block; width:40px; height:40px; object-fit:contain; border-radius:8px; background:#FFFFFF; padding:4px;" />
+                      ? `<td width="44" style="vertical-align:middle; padding-right:12px;">
+                          <img src="${escapeHtml(cleanLogo)}" alt="${safeBannerTitle}" width="38" height="38" style="display:block; width:38px; height:38px; object-fit:contain; border-radius:8px; border:1px solid #E2E8F0; background:#FFFFFF; padding:2px;" />
                         </td>`
                       : ""
                   }
                   <td style="vertical-align:middle;">
-                    <p style="margin:0; font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:#FFFFFF; opacity:0.88;">${safeBannerTitle}</p>
-                    <h1 style="margin:4px 0 0; font-size:18px; font-weight:700; line-height:1.3; color:#FFFFFF;">Vote Submission Confirmation</h1>
-                    <p style="margin:3px 0 0; font-size:12px; color:#FFFFFF; opacity:0.9;">${safeTitle}</p>
+                    <p style="margin:0; font-size:10px; font-weight:700; letter-spacing:1.1px; text-transform:uppercase; color:#64748B;">${safeBannerTitle}</p>
+                    <h1 style="margin:3px 0 0; font-size:17px; font-weight:800; line-height:1.3; color:#0F172A;">Ballot Confirmation Receipt</h1>
+                  </td>
+                  <td align="right" style="vertical-align:middle; padding-left:8px;">
+                    <span style="display:inline-block; padding:4px 10px; border-radius:999px; background:#ECFDF5; border:1px solid #A7F3D0; font-size:10px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:#047857;">Recorded</span>
                   </td>
                 </tr>
               </table>
             </td>
           </tr>
           <tr>
-            <td style="padding:26px 24px 20px; background:#FFFFFF;">
-              <p style="margin:0 0 16px; font-size:14px; line-height:1.55; color:#111827;">
-                Thank you for taking your time to vote.
+            <td style="padding:24px 24px 20px; background:#FFFFFF;">
+              <p style="margin:0 0 8px; font-size:15px; font-weight:700; line-height:1.5; color:#0F172A;">
+                Thanks for participating in the election.
               </p>
-              <p style="margin:0 0 18px; font-size:14px; line-height:1.55; color:#111827;">
-                Your serial number is: <strong style="color:#0F172A;">${safeSerial}</strong>
+              <p style="margin:0 0 20px; font-size:13px; line-height:1.55; color:#475569;">
+                Your ballot has been recorded anonymously. Keep this receipt for your records.
               </p>
-              <p style="margin:0 0 16px; font-size:14px; line-height:1.55; color:#111827;">
-                Please find below the candidates you voted for:
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px;">
+                <tr>
+                  <td style="padding:14px 16px; vertical-align:top;">
+                    <p style="margin:0; font-size:10px; font-weight:700; letter-spacing:0.9px; text-transform:uppercase; color:#64748B;">Election</p>
+                    <p style="margin:4px 0 0; font-size:14px; font-weight:700; color:#0F172A; line-height:1.35;">${safeTitle}</p>
+                  </td>
+                  <td align="right" style="padding:14px 16px; vertical-align:top; border-left:1px solid #E2E8F0; width:125px;">
+                    <p style="margin:0; font-size:10px; font-weight:700; letter-spacing:0.9px; text-transform:uppercase; color:#64748B;">Serial Number</p>
+                    <p style="margin:4px 0 0; font-size:18px; font-weight:800; color:${safeAccent}; font-family:monospace; line-height:1.2;">${safeSerial}</p>
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px; border:1px solid #E2E8F0; border-radius:10px; overflow:hidden;">
+                <tr>
+                  <td style="padding:10px 16px; background:#F1F5F9; border-bottom:1px solid #E2E8F0;">
+                    <p style="margin:0; font-size:10px; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:#475569;">Recorded Selections</p>
+                  </td>
+                </tr>
+                ${
+                  selectionsHtml ||
+                  `<tr><td style="padding:12px 16px; background:#FFFFFF;"><p style="margin:0; font-size:13px; color:#64748B;">No candidate selections recorded.</p></td></tr>`
+                }
+              </table>
+
+              <p style="margin:0 0 4px; font-size:13px; line-height:1.55; color:#475569;">
+                Thank you,
               </p>
-              <div style="margin:0 0 18px; padding:16px 18px 2px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px;">
-                ${selectionsHtml || `<p style="margin:0 0 14px; font-size:14px; color:#374151;">No candidate selections recorded.</p>`}
-              </div>
-              <p style="margin:18px 0 14px; font-size:14px; line-height:1.55; color:#111827;">
-                Thank you.
-              </p>
-              <p style="margin:0; font-size:14px; line-height:1.55; color:#111827;">
+              <p style="margin:0; font-size:14px; font-weight:700; line-height:1.5; color:#0F172A;">
                 ${safeTeamSignature}
               </p>
             </td>
           </tr>
           <tr>
-            <td style="background:#F3F4F6; border-top:1px solid #E5E7EB; padding:14px 24px; text-align:center;">
-              <p style="margin:0; font-size:12px; color:#6B7280;">
+            <td style="background:#F8FAFC; border-top:1px solid #E2E8F0; padding:14px 24px; text-align:center;">
+              <p style="margin:0; font-size:11px; font-weight:700; letter-spacing:0.6px; color:#64748B;">
                 ${safePoweredBy}
               </p>
             </td>
@@ -292,27 +319,24 @@ export async function sendVoteReceiptEmail({
 
   const textSelections = selections
     .map((item) => `${item.positionTitle}: ${item.selectionsText}`)
-    .join("\n\n");
+    .join("\n");
 
   const text = [
-    `Vote Submission Confirmation: ${electionTitle}`,
+    `Ballot Confirmation Receipt: ${electionTitle}`,
     ``,
-    `Thank you for taking your time to vote.`,
+    `Thanks for participating in the election.`,
+    `Serial Number: ${serialNumber}`,
     ``,
-    `Your serial number is: ${serialNumber}`,
-    ``,
-    `Please find below the candidates you voted for:`,
-    ``,
+    `Recorded Selections:`,
     textSelections,
     ``,
-    `Thank you.`,
+    `Thank you,`,
+    teamSignature?.trim() || displaySender,
     ``,
-    teamSignature?.trim() || `${displaySender} E-voting team.`,
-    ``,
-    poweredByText?.trim() || `Powered by ${displaySender} E-voting team`,
+    poweredByText?.trim() || `Powered by SEMS`,
   ].join("\n");
 
-  const subject = `Vote Submission Confirmation: ${electionTitle}`;
+  const subject = `Ballot Confirmation Receipt: ${electionTitle}`;
 
   if (resendClient) {
     try {

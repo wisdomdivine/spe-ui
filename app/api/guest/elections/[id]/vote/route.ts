@@ -220,19 +220,20 @@ export async function POST(
       return NextResponse.json({ error: "Failed to record ballot. Please try again." }, { status: 500 });
     }
 
-    const result = rpcRes as { success: boolean; error?: string };
+    const result = rpcRes as { success: boolean; error?: string; serial_number?: number | null };
     if (!result.success) {
       const status = result.error?.includes("already voted") ? 409 : 400;
       return NextResponse.json({ error: result.error || "Failed to submit ballot." }, { status });
     }
 
     let receiptResult: { receipt_sent: boolean; receipt_serial: string } | null = null;
-    if (electionData?.send_vote_receipt && voterProfile.email) {
+    if (electionData?.send_vote_receipt && voterProfile.email && result.serial_number) {
       receiptResult = await dispatchVoteReceiptEmail({
         supabase,
         isGuest: true,
         to: voterProfile.email,
         electionTitle: electionData.title || "Guest Electoral Session",
+        serialNumber: String(result.serial_number),
         selections: receiptSelections,
       });
     }
