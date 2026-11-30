@@ -32,7 +32,7 @@ export async function dispatchVoteReceiptEmail({
     if (isGuest) {
       const { data: guestBranding } = await supabase
         .from("guest_branding")
-        .select("email_sender_name, organization_name, organization_full_name, cobranding_title, pdf_primary_color, logo_url")
+        .select("email_sender_name, organization_name, organization_full_name, cobranding_title, faculty_name, pdf_primary_color, logo_url")
         .eq("id", "default")
         .maybeSingle();
 
@@ -42,7 +42,13 @@ export async function dispatchVoteReceiptEmail({
         guestBranding?.organization_full_name?.trim() ||
         guestBranding?.organization_name?.trim() ||
         senderName;
-      const signOff = guestBranding?.organization_name?.trim() || senderName;
+      const rawOrgName = guestBranding?.organization_name?.trim() || "";
+      const isGenericOrgName =
+        !rawOrgName || rawOrgName.toLowerCase() === "guest electoral session";
+      const signOff =
+        guestBranding?.faculty_name?.trim() ||
+        (!isGenericOrgName ? rawOrgName : "") ||
+        senderName;
 
       await sendVoteReceiptEmail({
         to,
