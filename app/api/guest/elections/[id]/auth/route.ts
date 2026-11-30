@@ -202,14 +202,10 @@ export async function POST(
     try {
       const { data: guestBranding } = await supabase
         .from("guest_branding")
-        .select("email_sender_name, organization_name, organization_full_name")
+        .select("email_sender_name")
         .eq("id", "default")
         .maybeSingle();
       const senderName = guestBranding?.email_sender_name?.trim() || "SEMS";
-      const footerText =
-        guestBranding?.organization_full_name?.trim() ||
-        guestBranding?.organization_name?.trim() ||
-        senderName;
 
       await sendOtpEmail({
         to: voter.email,
@@ -217,7 +213,7 @@ export async function POST(
         otp: otpCode,
         electionTitle: election.title || "Guest Electoral Session",
         senderName,
-        footerText,
+        footerText: "Powered by SEMS",
       });
     } catch (emailErr) {
       console.error("SMTP send error for guest OTP:", emailErr);

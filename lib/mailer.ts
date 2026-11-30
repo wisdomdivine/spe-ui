@@ -46,11 +46,7 @@ export async function sendOtpEmail({
   const displaySender = (senderName || "SPE-UI").replace(/["\r\n<>]/g, "").trim() || "SPE-UI";
   const fromAddress = formatFromAddress(displaySender);
   const headingLabel = `${displaySender} Election`;
-  const footerLabel =
-    footerText?.trim() ||
-    (senderName
-      ? displaySender
-      : "Society of Petroleum Engineers, University of Ibadan Student Chapter");
+  const footerLabel = footerText?.trim() || "Powered by SEMS";
 
   const html = `
 <!DOCTYPE html>
