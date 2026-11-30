@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase-server";
 import { sendOtpEmail } from "@/lib/mailer";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { resolveGuestCommissionName } from "@/lib/guest-branding";
 
 export const dynamic = "force-dynamic";
 
@@ -202,10 +203,11 @@ export async function POST(
     try {
       const { data: guestBranding } = await supabase
         .from("guest_branding")
-        .select("email_sender_name")
+        .select("email_sender_name, electoral_commission_name, organization_name, faculty_name")
         .eq("id", "default")
         .maybeSingle();
       const senderName = guestBranding?.email_sender_name?.trim() || "SEMS";
+      const commission = resolveGuestCommissionName(guestBranding);
 
       await sendOtpEmail({
         to: voter.email,
@@ -213,6 +215,7 @@ export async function POST(
         otp: otpCode,
         electionTitle: election.title || "Guest Electoral Session",
         senderName,
+        commissionName: commission,
         footerText: "Powered by SEMS",
       });
     } catch (emailErr) {

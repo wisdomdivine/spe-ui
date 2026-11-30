@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendVoteReceiptEmail, type VoteReceiptSelection } from "@/lib/mailer";
+import { resolveGuestCommissionName } from "@/lib/guest-branding";
 
 function resolveAbsoluteRasterLogo(logoUrl?: string | null): string | null {
   if (!logoUrl) return null;
@@ -32,7 +33,7 @@ export async function dispatchVoteReceiptEmail({
     if (isGuest) {
       const { data: guestBranding } = await supabase
         .from("guest_branding")
-        .select("email_sender_name, organization_name, organization_full_name, cobranding_title, faculty_name, pdf_primary_color, logo_url")
+        .select("email_sender_name, electoral_commission_name, organization_name, organization_full_name, cobranding_title, faculty_name, pdf_primary_color, logo_url")
         .eq("id", "default")
         .maybeSingle();
 
@@ -42,13 +43,7 @@ export async function dispatchVoteReceiptEmail({
         guestBranding?.organization_full_name?.trim() ||
         guestBranding?.organization_name?.trim() ||
         senderName;
-      const rawOrgName = guestBranding?.organization_name?.trim() || "";
-      const isGenericOrgName =
-        !rawOrgName || rawOrgName.toLowerCase() === "guest electoral session";
-      const signOff =
-        guestBranding?.faculty_name?.trim() ||
-        (!isGenericOrgName ? rawOrgName : "") ||
-        senderName;
+      const signOff = resolveGuestCommissionName(guestBranding);
 
       await sendVoteReceiptEmail({
         to,

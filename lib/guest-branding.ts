@@ -12,6 +12,7 @@ export interface GuestBranding {
   portal_badge: string;
   auth_badge: string;
   faculty_name: string;
+  electoral_commission_name?: string;
   email_sender_name?: string;
   hide_completed_elections?: boolean;
   pdf_header_title?: string;
@@ -35,6 +36,7 @@ export const DEFAULT_GUEST_BRANDING: GuestBranding = {
   portal_badge: "Official Guest Electoral Portal",
   auth_badge: "Guest Voter Verification",
   faculty_name: "Guest Session",
+  electoral_commission_name: "",
   email_sender_name: "SEMS",
   hide_completed_elections: false,
   pdf_header_title: "",
@@ -64,4 +66,26 @@ export async function fetchGuestBrandingServer(): Promise<GuestBranding> {
   } catch {
     return DEFAULT_GUEST_BRANDING;
   }
+}
+
+/** Resolve guest electoral commission name for inside email bodies and sign-offs. */
+export function resolveGuestCommissionName(profile?: {
+  electoral_commission_name?: string | null;
+  email_sender_name?: string | null;
+  organization_name?: string | null;
+  faculty_name?: string | null;
+} | null): string {
+  const commission = profile?.electoral_commission_name?.trim() || "";
+  if (commission) return commission;
+
+  const sender = profile?.email_sender_name?.trim() || "";
+  if (sender && sender.toLowerCase() !== "sems") return sender;
+
+  const org = profile?.organization_name?.trim() || "";
+  if (org && org.toLowerCase() !== "guest electoral session") return org;
+
+  const faculty = profile?.faculty_name?.trim() || "";
+  if (faculty && faculty.toLowerCase() !== "guest session") return faculty;
+
+  return sender || "SEMS";
 }

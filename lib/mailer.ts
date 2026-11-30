@@ -34,6 +34,7 @@ export async function sendOtpEmail({
   otp,
   electionTitle,
   senderName,
+  commissionName,
   footerText,
 }: {
   to: string;
@@ -41,11 +42,12 @@ export async function sendOtpEmail({
   otp: string;
   electionTitle: string;
   senderName?: string;
+  commissionName?: string;
   footerText?: string;
 }) {
   const displaySender = (senderName || "SPE-UI").replace(/["\r\n<>]/g, "").trim() || "SPE-UI";
   const fromAddress = formatFromAddress(displaySender);
-  const headingLabel = `${displaySender} Election`;
+  const headingLabel = `${(commissionName || displaySender).trim() || displaySender} Election`;
   const footerLabel = footerText?.trim() || "Powered by SEMS";
 
   const html = `
