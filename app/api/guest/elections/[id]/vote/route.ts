@@ -3,6 +3,8 @@ import { getSupabaseServer } from "@/lib/supabase-server";
 import { computeElectionStatus } from "@/lib/election-status";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isVoterEligibleForPosition } from "@/lib/position-eligibility";
+import type { VoteReceiptSelection } from "@/lib/mailer";
+import { dispatchVoteReceiptEmail } from "@/lib/vote-receipt";
 
 export const dynamic = "force-dynamic";
 
@@ -46,24 +48,30 @@ export async function POST(
 
     const supabase = getSupabaseServer();
 
-    // Fetch voter profile, positions & candidates for server-side eligibility & multi-select validation
-    const [voterRes, positionsRes, candidatesRes] = await Promise.all([
+    // Fetch guest election, voter profile, positions & candidates for validation and optional receipt
+    const [electionRes, voterRes, positionsRes, candidatesRes] = await Promise.all([
+      supabase
+        .from("guest_elections")
+        .select("id, title, send_vote_receipt")
+        .eq("id", electionId)
+        .maybeSingle(),
       supabase
         .from("guest_voters")
-        .select("id, level, department, constituency")
+        .select("id, name, email, level, department, constituency")
         .eq("id", voter_id)
         .maybeSingle(),
       supabase
         .from("guest_election_positions")
-        .select("id, title, allow_multiple, min_selections, max_selections, eligible_levels, eligible_departments, eligible_constituencies")
-        .eq("election_id", electionId),
+        .select("id, title, sort_order, allow_multiple, min_selections, max_selections, eligible_levels, eligible_departments, eligible_constituencies")
+        .eq("election_id", electionId)
+        .order("sort_order", { ascending: true }),
       supabase
         .from("guest_election_candidates")
-        .select("id, position_id")
+        .select("id, position_id, name")
         .eq("election_id", electionId),
     ]);
 
-    if (voterRes.error || positionsRes.error || candidatesRes.error) {
+    if (electionRes.error || voterRes.error || positionsRes.error || candidatesRes.error) {
       return NextResponse.json(
         { error: "Failed to verify election configuration. Please try again." },
         { status: 500 }
@@ -77,13 +85,16 @@ export async function POST(
       );
     }
 
+    const electionData = electionRes.data;
     const voterProfile = voterRes.data;
     const positions = positionsRes.data || [];
     const positionIds = new Set(positions.map((p) => p.id));
     const candidatesByPos = new Map<string, Set<string>>();
+    const candidateNameById = new Map<string, string>();
     for (const c of candidatesRes.data || []) {
       if (!candidatesByPos.has(c.position_id)) candidatesByPos.set(c.position_id, new Set());
       candidatesByPos.get(c.position_id)!.add(c.id);
+      if (c.name) candidateNameById.set(c.id, c.name);
     }
 
     for (const submittedPosId of Object.keys(votes)) {
@@ -94,6 +105,7 @@ export async function POST(
 
     // Validate & flatten selections into votePayload rows
     const votePayload: Array<{ position_id: string; candidate_id: string | null }> = [];
+    const receiptSelections: VoteReceiptSelection[] = [];
     let eligiblePositionCount = 0;
     for (const pos of positions) {
       const raw = votes[pos.id];
@@ -125,6 +137,10 @@ export async function POST(
           );
         }
         votePayload.push({ position_id: pos.id, candidate_id: null });
+        receiptSelections.push({
+          positionTitle: pos.title,
+          selectionsText: "Void (None of the Above)",
+        });
         continue;
       }
 
@@ -176,6 +192,13 @@ export async function POST(
       for (const cid of selectedList) {
         votePayload.push({ position_id: pos.id, candidate_id: cid });
       }
+      receiptSelections.push({
+        positionTitle: pos.title,
+        selectionsText:
+          selectedList.length > 0
+            ? selectedList.map((cid) => candidateNameById.get(cid) || "Selected Candidate").join(", ")
+            : "No selection",
+      });
     }
 
     if (positions.length > 0 && eligiblePositionCount === 0) {
@@ -203,7 +226,21 @@ export async function POST(
       return NextResponse.json({ error: result.error || "Failed to submit ballot." }, { status });
     }
 
-    return NextResponse.json({ success: true });
+    let receiptResult: { receipt_sent: boolean; receipt_serial: string } | null = null;
+    if (electionData?.send_vote_receipt && voterProfile.email) {
+      receiptResult = await dispatchVoteReceiptEmail({
+        supabase,
+        isGuest: true,
+        to: voterProfile.email,
+        electionTitle: electionData.title || "Guest Electoral Session",
+        selections: receiptSelections,
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      ...(receiptResult || {}),
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to submit vote";
     return NextResponse.json({ error: message }, { status: 500 });

@@ -153,6 +153,192 @@ export async function sendOtpEmail({
   });
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function sanitizeHexColor(color?: string | null, fallback = "#0B4F6C"): string {
+  return color && /^#[0-9a-fA-F]{3,8}$/.test(color.trim()) ? color.trim() : fallback;
+}
+
+export interface VoteReceiptSelection {
+  positionTitle: string;
+  selectionsText: string;
+}
+
+/**
+ * Send an optional post-vote confirmation receipt email summarizing the serial number
+ * and the selections the voter just submitted.
+ */
+export async function sendVoteReceiptEmail({
+  to,
+  electionTitle,
+  serialNumber,
+  selections,
+  accentColor = "#0B4F6C",
+  bannerTitle,
+  logoUrl,
+  senderName,
+  teamSignature,
+  poweredByText,
+}: {
+  to: string;
+  electionTitle: string;
+  serialNumber: string;
+  selections: VoteReceiptSelection[];
+  accentColor?: string;
+  bannerTitle?: string;
+  logoUrl?: string | null;
+  senderName?: string;
+  teamSignature?: string;
+  poweredByText?: string;
+}) {
+  const displaySender = (senderName || "SPE-UI").replace(/["\r\n<>]/g, "").trim() || "SPE-UI";
+  const fromAddress = formatFromAddress(displaySender);
+  const safeAccent = sanitizeHexColor(accentColor, "#0B4F6C");
+  const safeTitle = escapeHtml(electionTitle || "Election");
+  const safeSerial = escapeHtml(serialNumber);
+  const safeBannerTitle = escapeHtml(bannerTitle?.trim() || `${displaySender} E-Voting`);
+  const safeTeamSignature = escapeHtml(teamSignature?.trim() || `${displaySender} E-voting team.`);
+  const safePoweredBy = escapeHtml(poweredByText?.trim() || `Powered by ${displaySender} E-voting team`);
+
+  const cleanLogo =
+    logoUrl &&
+    /^https:\/\//i.test(logoUrl.trim()) &&
+    !/\.svg(\?.*)?$/i.test(logoUrl.trim())
+      ? logoUrl.trim()
+      : null;
+
+  const selectionsHtml = selections
+    .map(
+      (item) =>
+        `<p style="margin:0 0 14px; font-size:14px; line-height:1.55; color:#111827;"><strong style="color:#0F172A;">${escapeHtml(item.positionTitle)}:</strong> ${escapeHtml(item.selectionsText)}</p>`
+    )
+    .join("");
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vote Submission Confirmation</title>
+</head>
+<body style="margin:0; padding:0; background:#F3F4F6; font-family:Arial,Helvetica,sans-serif; color:#111827;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F4F6; padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px; background:#FFFFFF; border-radius:12px; overflow:hidden; border:1px solid #E5E7EB;">
+          <tr>
+            <td style="background:${safeAccent}; padding:22px 24px; color:#FFFFFF;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  ${
+                    cleanLogo
+                      ? `<td width="48" style="vertical-align:middle; padding-right:14px;">
+                          <img src="${escapeHtml(cleanLogo)}" alt="${safeBannerTitle}" width="40" height="40" style="display:block; width:40px; height:40px; object-fit:contain; border-radius:8px; background:#FFFFFF; padding:4px;" />
+                        </td>`
+                      : ""
+                  }
+                  <td style="vertical-align:middle;">
+                    <p style="margin:0; font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:#FFFFFF; opacity:0.88;">${safeBannerTitle}</p>
+                    <h1 style="margin:4px 0 0; font-size:18px; font-weight:700; line-height:1.3; color:#FFFFFF;">Vote Submission Confirmation</h1>
+                    <p style="margin:3px 0 0; font-size:12px; color:#FFFFFF; opacity:0.9;">${safeTitle}</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 24px 20px; background:#FFFFFF;">
+              <p style="margin:0 0 16px; font-size:14px; line-height:1.55; color:#111827;">
+                Thank you for taking your time to vote.
+              </p>
+              <p style="margin:0 0 18px; font-size:14px; line-height:1.55; color:#111827;">
+                Your serial number is: <strong style="color:#0F172A;">${safeSerial}</strong>
+              </p>
+              <p style="margin:0 0 16px; font-size:14px; line-height:1.55; color:#111827;">
+                Please find below the candidates you voted for:
+              </p>
+              <div style="margin:0 0 18px; padding:16px 18px 2px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px;">
+                ${selectionsHtml || `<p style="margin:0 0 14px; font-size:14px; color:#374151;">No candidate selections recorded.</p>`}
+              </div>
+              <p style="margin:18px 0 14px; font-size:14px; line-height:1.55; color:#111827;">
+                Thank you.
+              </p>
+              <p style="margin:0; font-size:14px; line-height:1.55; color:#111827;">
+                ${safeTeamSignature}
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#F3F4F6; border-top:1px solid #E5E7EB; padding:14px 24px; text-align:center;">
+              <p style="margin:0; font-size:12px; color:#6B7280;">
+                ${safePoweredBy}
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`.trim();
+
+  const textSelections = selections
+    .map((item) => `${item.positionTitle}: ${item.selectionsText}`)
+    .join("\n\n");
+
+  const text = [
+    `Vote Submission Confirmation: ${electionTitle}`,
+    ``,
+    `Thank you for taking your time to vote.`,
+    ``,
+    `Your serial number is: ${serialNumber}`,
+    ``,
+    `Please find below the candidates you voted for:`,
+    ``,
+    textSelections,
+    ``,
+    `Thank you.`,
+    ``,
+    teamSignature?.trim() || `${displaySender} E-voting team.`,
+    ``,
+    poweredByText?.trim() || `Powered by ${displaySender} E-voting team`,
+  ].join("\n");
+
+  const subject = `Vote Submission Confirmation: ${electionTitle}`;
+
+  if (resendClient) {
+    try {
+      const { error } = await resendClient.emails.send({
+        from: fromAddress,
+        to: [to],
+        subject,
+        text,
+        html,
+      });
+      if (!error) return;
+      console.error("Resend sendVoteReceiptEmail error, falling back to SMTP:", error);
+    } catch (resendErr) {
+      console.error("Resend threw in sendVoteReceiptEmail, falling back to SMTP:", resendErr);
+    }
+  }
+
+  await transporter.sendMail({
+    from: fromAddress,
+    to,
+    subject,
+    text,
+    html,
+  });
+}
+
 /**
  * Generic email sender for other use cases.
  */

@@ -20,6 +20,7 @@ import {
   IconLoader2,
   IconLock,
   IconShieldCheck,
+  IconMail,
 } from "@tabler/icons-react";
 
 interface Candidate {
@@ -103,6 +104,7 @@ export default function GuestVotePage() {
   const [expandedManifesto, setExpandedManifesto] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [receiptInfo, setReceiptInfo] = useState<{ sent: boolean; serial: string } | null>(null);
   const [submitError, setSubmitError] = useState("");
 
   const voterStorageKey = `guest_voter_${electionId}`;
@@ -284,6 +286,12 @@ export default function GuestVotePage() {
         return;
       }
 
+      if (data.receipt_serial) {
+        setReceiptInfo({
+          sent: Boolean(data.receipt_sent),
+          serial: String(data.receipt_serial),
+        });
+      }
       sessionStorage.removeItem(voterStorageKey);
       sessionStorage.removeItem(ballotStorageKey);
       setSubmitted(true);
@@ -340,9 +348,15 @@ export default function GuestVotePage() {
               <IconCircleCheck size={36} />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 mb-2">Ballot Cast Successfully</h1>
-            <p className="text-sm text-gray-500 mb-8 leading-relaxed">
+            <p className="text-sm text-gray-500 mb-6 leading-relaxed">
               Thank you{voterName ? `, ${voterName}` : ""}. Your vote has been recorded securely and anonymously for {election.title}.
             </p>
+            {receiptInfo?.sent && (
+              <div className="mb-6 inline-flex items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50/80 px-4 py-2.5 text-xs font-semibold text-blue-800">
+                <IconMail size={15} className="shrink-0 text-blue-600" />
+                <span>Vote confirmation receipt emailed. Serial Number: {receiptInfo.serial}</span>
+              </div>
+            )}
             <Link
               href="/programs/guest-electoral-session"
               className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-8 py-3.5 text-sm font-bold text-white hover:bg-blue-700"

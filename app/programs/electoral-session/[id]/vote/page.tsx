@@ -20,6 +20,7 @@ import {
   IconLoader2,
   IconConfetti,
   IconLock,
+  IconMail,
 } from "@tabler/icons-react";
 
 /* ── Types ── */
@@ -120,6 +121,7 @@ export default function VotePage() {
   const [showReview, setShowReview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [receiptInfo, setReceiptInfo] = useState<{ sent: boolean; serial: string } | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [expandedManifesto, setExpandedManifesto] = useState<string | null>(null);
   const [showNoneConfirm, setShowNoneConfirm] = useState(false);
@@ -358,6 +360,12 @@ export default function VotePage() {
       }
 
       // Clear session auth after voting
+      if (data.receipt_serial) {
+        setReceiptInfo({
+          sent: Boolean(data.receipt_sent),
+          serial: String(data.receipt_serial),
+        });
+      }
       sessionStorage.removeItem(voterStorageKey);
       sessionStorage.removeItem(ballotStorageKey);
       setSubmitted(true);
@@ -440,6 +448,13 @@ export default function VotePage() {
               <IconShieldCheck size={16} className="text-emerald-600" />
               <span className="text-sm font-semibold text-emerald-700">Your vote is anonymous &amp; sealed</span>
             </div>
+
+            {receiptInfo?.sent && (
+              <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50/80 px-4 py-2.5 text-xs font-semibold text-blue-800">
+                <IconMail size={15} className="shrink-0 text-blue-600" />
+                <span>Vote confirmation receipt emailed. Serial Number: {receiptInfo.serial}</span>
+              </div>
+            )}
 
             <div className="mt-8 flex flex-col items-center gap-3">
               <Link
